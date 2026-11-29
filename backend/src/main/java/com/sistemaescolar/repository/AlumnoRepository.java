@@ -23,6 +23,9 @@ public interface AlumnoRepository extends MongoRepository<Alumno, String> {
     // Busca al alumno por su matrícula (para activar su cuenta)
     Optional<Alumno> findByMatricula(String matricula);
 
+    // Busca al alumno por su correo sin recorrer toda la colección
+    Optional<Alumno> findByEmail(String email);
+
     // Busca coincidencias en los datos principales del alumno
     List<Alumno> findByNombreContainingIgnoreCaseOrApellidoPaternoContainingIgnoreCaseOrApellidoMaternoContainingIgnoreCaseOrMatriculaContainingIgnoreCaseOrEmailContainingIgnoreCase(
                     String nombre,
