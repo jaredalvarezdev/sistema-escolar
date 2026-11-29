@@ -1,4 +1,4 @@
-package com.sistemaescolar.dto.calificacion;
+package com.sistemaescolar.dto;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;

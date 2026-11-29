@@ -1,13 +1,12 @@
 package com.sistemaescolar.controller;
 
-import com.sistemaescolar.dto.calificacion.CalificacionRequest;
-import com.sistemaescolar.dto.calificacion.CalificacionResponse;
+import com.sistemaescolar.dto.CalificacionRequest;
+import com.sistemaescolar.dto.CalificacionResponse;
 import com.sistemaescolar.service.CalificacionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -58,12 +57,5 @@ public class CalificacionController {
             @Valid @RequestBody CalificacionRequest request
     ) {
         return calificacionService.actualizar(id, request);
-    }
-
-    // DELETE /api/calificaciones/{id}
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable String id) {
-        calificacionService.eliminar(id);
-        return ResponseEntity.noContent().build();
     }
 }

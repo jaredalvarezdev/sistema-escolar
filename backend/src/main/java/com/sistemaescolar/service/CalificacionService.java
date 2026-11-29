@@ -1,12 +1,14 @@
 package com.sistemaescolar.service;
 
-import com.sistemaescolar.dto.calificacion.CalificacionRequest;
-import com.sistemaescolar.dto.calificacion.CalificacionResponse;
+import com.sistemaescolar.dto.CalificacionRequest;
+import com.sistemaescolar.dto.CalificacionResponse;
 import com.sistemaescolar.exception.BusinessRuleException;
 import com.sistemaescolar.exception.DuplicateResourceException;
 import com.sistemaescolar.exception.ResourceNotFoundException;
+import com.sistemaescolar.model.Alumno;
 import com.sistemaescolar.model.Calificacion;
 import com.sistemaescolar.model.EstadoInscripcion;
+import com.sistemaescolar.model.Grupo;
 import com.sistemaescolar.repository.AlumnoRepository;
 import com.sistemaescolar.repository.CalificacionRepository;
 import com.sistemaescolar.repository.GrupoRepository;
@@ -98,13 +100,8 @@ public class CalificacionService {
         }
 
         copiarDatos(calificacion, request, alumnoId, grupoId);
-        calificacion.setFechaRegistro(LocalDateTime.now());
 
         return aResponse(guardar(calificacion));
-    }
-
-    public void eliminar(String id) {
-        calificacionRepository.delete(obtenerEntidad(id));
     }
 
     private Calificacion obtenerEntidad(String id) {
@@ -139,16 +136,20 @@ public class CalificacionService {
     }
 
     private void validarAlumnoInscrito(String alumnoId, String grupoId) {
-        if (!alumnoRepository.existsById(alumnoId)) {
-            throw new ResourceNotFoundException(
-                    "No existe el alumno con id " + alumnoId
-            );
+        Alumno alumno = alumnoRepository.findById(alumnoId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No existe el alumno con id " + alumnoId));
+
+        if (!Boolean.TRUE.equals(alumno.getActivo())) {
+            throw new BusinessRuleException("El alumno esta dado de baja");
         }
 
-        if (!grupoRepository.existsById(grupoId)) {
-            throw new ResourceNotFoundException(
-                    "No existe el grupo con id " + grupoId
-            );
+        Grupo grupo = grupoRepository.findById(grupoId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No existe el grupo con id " + grupoId));
+
+        if (!Boolean.TRUE.equals(grupo.getActivo())) {
+            throw new BusinessRuleException("El grupo esta inactivo");
         }
 
         if (!inscripcionRepository.existsByAlumnoIdAndGrupoIdAndEstado(
