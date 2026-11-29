@@ -117,10 +117,8 @@ public class AlumnoService {
                     throw new DuplicateResourceException("Ya existe un alumno con la matrícula " + matricula);
                 });
 
-        alumnoRepository.findAll().stream()
-                .filter(alumno -> email.equalsIgnoreCase(alumno.getEmail()))
+        alumnoRepository.findByEmail(email)
                 .filter(alumno -> !alumno.getId().equals(actual.getId()))
-                .findFirst()
                 .ifPresent(alumno -> {
                     throw new DuplicateResourceException("Ya existe un alumno con el correo " + email);
                 });
