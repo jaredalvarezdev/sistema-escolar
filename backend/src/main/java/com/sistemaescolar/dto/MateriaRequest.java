@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -35,6 +36,10 @@ public record MateriaRequest(
         @NotNull(message = "Las horas por semana son obligatorias")
         @Min(value = 1, message = "Mínimo 1 hora")
         @Max(value = 20, message = "Máximo 20 horas")
-        Integer horasSemana
+        Integer horasSemana,
+
+        @Size(max = 40, message = "Máximo 40 caracteres")
+        @Pattern(regexp = "^[A-Za-z0-9]*$", message = "El ícono solo puede tener letras y números")
+        String icono // Opcional; si no viene, el frontend elige uno según el nombre
 ) {
 }
