@@ -13,6 +13,7 @@ import com.sistemaescolar.repository.AlumnoRepository;
 import com.sistemaescolar.repository.CalificacionRepository;
 import com.sistemaescolar.repository.GrupoRepository;
 import com.sistemaescolar.repository.InscripcionRepository;
+import com.sistemaescolar.security.PermisoGrupo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ public class CalificacionService {
     private final AlumnoRepository alumnoRepository;
     private final GrupoRepository grupoRepository;
     private final InscripcionRepository inscripcionRepository;
+    private final PermisoGrupo permisoGrupo;
 
     public List<CalificacionResponse> listar(String alumnoId, String grupoId) {
         List<Calificacion> calificaciones;
@@ -67,10 +69,12 @@ public class CalificacionService {
         return aResponse(obtenerEntidad(id));
     }
 
+    // 403 si el profesor no tiene asignado el grupo
     public CalificacionResponse crear(CalificacionRequest request) {
         String alumnoId = request.alumnoId().trim();
         String grupoId = request.grupoId().trim();
 
+        permisoGrupo.validarDocenteDelGrupo(grupoId);
         validarAlumnoInscrito(alumnoId, grupoId);
         validarDuplicado(alumnoId, grupoId, request.parcial());
 
@@ -86,6 +90,12 @@ public class CalificacionService {
 
         String alumnoId = request.alumnoId().trim();
         String grupoId = request.grupoId().trim();
+
+        // El profesor debe tener asignado el grupo actual del registro y el nuevo
+        permisoGrupo.validarDocenteDelGrupo(calificacion.getGrupoId());
+        if (!Objects.equals(calificacion.getGrupoId(), grupoId)) {
+            permisoGrupo.validarDocenteDelGrupo(grupoId);
+        }
 
         boolean cambioAlumnoOGrupo =
                 !Objects.equals(calificacion.getAlumnoId(), alumnoId)
