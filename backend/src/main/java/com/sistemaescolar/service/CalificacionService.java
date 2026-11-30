@@ -20,9 +20,12 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+
+import static com.sistemaescolar.util.TextoUtil.esVacio;
+
 /**
- * Logica de CRUD de calificaciones
- * */
+ * Lógica del CRUD de calificaciones.
+ */
 @Service
 @RequiredArgsConstructor
 public class CalificacionService {
@@ -38,8 +41,8 @@ public class CalificacionService {
     public List<CalificacionResponse> listar(String alumnoId, String grupoId) {
         List<Calificacion> calificaciones;
 
-        boolean filtrarAlumno = alumnoId != null && !alumnoId.isBlank();
-        boolean filtrarGrupo = grupoId != null && !grupoId.isBlank();
+        boolean filtrarAlumno = !esVacio(alumnoId);
+        boolean filtrarGrupo = !esVacio(grupoId);
 
         if (filtrarAlumno && filtrarGrupo) {
             calificaciones = calificacionRepository
