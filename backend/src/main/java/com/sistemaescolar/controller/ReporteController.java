@@ -23,8 +23,9 @@ public class ReporteController {
 
     private final ReporteService reporteService;
 
-    // GET /api/reportes/alumnos/{alumnoId}/promedio
+    // GET /api/reportes/alumnos/{alumnoId}/promedio (el alumno solo puede ver el suyo)
     @GetMapping("/alumnos/{alumnoId}/promedio")
+    @PreAuthorize("hasAnyRole('ADMIN','PROFESOR') or (hasRole('ALUMNO') and authentication.principal.alumnoId == #alumnoId)")
     public List<PromedioResponse> promedioPorAlumno(@PathVariable String alumnoId) {
         return reporteService.promedioPorAlumno(alumnoId);
     }
