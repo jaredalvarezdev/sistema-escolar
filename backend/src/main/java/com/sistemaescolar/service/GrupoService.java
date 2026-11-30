@@ -1,194 +1,198 @@
 package com.sistemaescolar.service;
 
 import com.sistemaescolar.dto.GrupoRequest;
+import com.sistemaescolar.exception.BusinessRuleException;
+import com.sistemaescolar.exception.DuplicateResourceException;
+import com.sistemaescolar.exception.ResourceNotFoundException;
 import com.sistemaescolar.model.Grupo;
 import com.sistemaescolar.model.Horario;
 import com.sistemaescolar.repository.GrupoRepository;
-import java.time.LocalTime;
-import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/*
-- Servicio encargado de la lógica de negocio de los grupos académicos,
-- incluyendo el mapeo desde DTO y la validación de horarios simultáneos por docente.
+import java.time.LocalTime;
+import java.util.List;
+
+/**
+ * Lógica del CRUD de grupos y validación de horarios por docente.
  */
-/**/
-@Service // Registra esta clase como un bean de servicio administrado por Spring
+@Service
+@RequiredArgsConstructor
 public class GrupoService {
 
-    private final GrupoRepository repository;
+    private final GrupoRepository grupoRepository;
 
-    public GrupoService(GrupoRepository repository) {
-        this.repository = repository;
+    // Activos por defecto; todos si se pide
+    public List<Grupo> listar(boolean todos) {
+        return todos ? grupoRepository.findAll() : grupoRepository.findByActivoTrue();
     }
 
-    public List<Grupo> obtenerTodos() {
-        return repository.findAll();
+    // 404 si no existe
+    public Grupo obtener(String id) {
+        return grupoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("No existe el grupo con id " + id));
     }
 
-    public List<Grupo> obtenerActivos() {
-        return repository.findByActivoTrue();
-    }
-
-    public Grupo obtenerPorId(String id) {
-        return repository.findById(id).orElse(null);
-    }
-
-    /*
-- Crea un nuevo grupo verificando que la clave sea única y que el docente
-- no tenga horarios empalmados en el mismo periodo y día.
-     */
+    // 409 si la clave ya existe; 400 si hay horas inválidas o empalmes
     public Grupo crear(GrupoRequest request) {
-        // Verifica en MongoDB si ya existe otro grupo con la misma clave
-        if (repository.existsByClave(request.clave())) {
-            throw new IllegalArgumentException("Ya existe un grupo con la clave: " + request.clave());
-        }
+        String clave = normalizarClave(request.clave());
+        validarClave(clave);
 
-        // Convierte la lista de HorarioRequest (DTO) a objetos Horario del modelo
+        String docenteId = request.docenteId().trim();
+        String periodo = request.periodo().trim();
         List<Horario> horarios = mapearHorarios(request.horarios());
 
-        // Valida coherencia de horas y ausencia de choques
-        validarHorarios(null, request.docenteId(), request.periodo(), horarios);
+        validarHorarios(null, docenteId, periodo, horarios);
 
-        // Construye la entidad Grupo lista para persistirse en MongoDB (activo queda en true por @Builder.Default)
-        Grupo grupo = Grupo.builder()
-                .clave(request.clave()) // Asigna la clave del grupo
-                .materiaId(request.materiaId()) // Asigna el id de la materia
-                .docenteId(request.docenteId()) // Asigna el id del docente responsable
-                .periodo(request.periodo()) // Asigna el periodo escolar (ej. "2026-3")
-                .cupoMaximo(request.cupoMaximo()) // Asigna el límite de alumnos
-                .horarios(horarios) // Asigna los horarios embebidos
-                .build();
-
-        return repository.save(grupo);
+        Grupo grupo = new Grupo();
+        copiarDatos(grupo, request, clave, docenteId, periodo, horarios);
+        grupo.setActivo(true);
+        return grupoRepository.save(grupo);
     }
 
-    /*
-- Actualiza un grupo existente validando duplicidad de clave (si cambió)
-- y evitando cruces de horario para el docente asignado.
-     */
+    // 400 si está dado de baja o hay cruces de horario; 409 si cambia a una clave que ya existe
     public Grupo actualizar(String id, GrupoRequest request) {
-        // Busca el grupo actual en la base de datos por su id
-        Grupo existente = repository.findById(id).orElse(null);
-
-        // Si no existe, retorna null para que el controlador responda 404 Not Found
-        if (existente == null) {
-            return null;
+        Grupo grupo = obtener(id);
+        if (!estaActivo(grupo)) {
+            throw new BusinessRuleException("No se puede editar un grupo dado de baja");
         }
 
-        // Si la clave cambió respecto a la actual, verifica que no esté ocupada por otro grupo
-        if (!request.clave().equals(existente.getClave())
-                && repository.existsByClave(request.clave())) {
-            throw new IllegalArgumentException("Ya existe un grupo con la clave: " + request.clave());
+        String clave = normalizarClave(request.clave());
+        if (!clave.equals(grupo.getClave())) {
+            validarClave(clave);
         }
 
-        // Transforma los nuevos horarios enviados en el request a objetos del modelo
-        List<Horario> nuevosHorarios = mapearHorarios(request.horarios());
+        String docenteId = request.docenteId().trim();
+        String periodo = request.periodo().trim();
+        List<Horario> horarios = mapearHorarios(request.horarios());
 
-        // Valida horarios pasando el id actual para excluir este mismo grupo de la comparación
-        validarHorarios(id, request.docenteId(), request.periodo(), nuevosHorarios);
+        validarHorarios(id, docenteId, periodo, horarios);
 
-        // Actualiza cada atributo de la entidad existente con los valores del record GrupoRequest
-        existente.setClave(request.clave());
-        existente.setMateriaId(request.materiaId());
-        existente.setDocenteId(request.docenteId());
-        existente.setPeriodo(request.periodo());
-        existente.setCupoMaximo(request.cupoMaximo());
-        existente.setHorarios(nuevosHorarios);
-
-        // Persiste los cambios en MongoDB y devuelve el grupo actualizado
-        return repository.save(existente);
+        copiarDatos(grupo, request, clave, docenteId, periodo, horarios);
+        return grupoRepository.save(grupo);
     }
 
-    // Elimina de MongoDB el grupo correspondiente al id indicado
-    public void eliminar(String id) {
-        repository.deleteById(id);
+    // Baja lógica; 400 si ya estaba dado de baja
+    public void darDeBaja(String id) {
+        Grupo grupo = obtener(id);
+        if (!estaActivo(grupo)) {
+            throw new BusinessRuleException("El grupo ya está dado de baja");
+        }
+        grupo.setActivo(false);
+        grupoRepository.save(grupo);
     }
 
-    /*
-- Convierte una lista de HorarioRequest (entrada HTTP) en una lista de
-- Horario para asignar al grupo.
-     */
+    // Reactiva un grupo; 400 si ya estaba activo o si sus horarios chocan con otro grupo activo del docente
+    public Grupo activar(String id) {
+        Grupo grupo = obtener(id);
+        if (estaActivo(grupo)) {
+            throw new BusinessRuleException("El grupo ya está activo");
+        }
+        if (grupo.getHorarios() != null && !grupo.getHorarios().isEmpty()) {
+            validarHorarios(grupo.getId(), grupo.getDocenteId(), grupo.getPeriodo(), grupo.getHorarios());
+        }
+        grupo.setActivo(true);
+        return grupoRepository.save(grupo);
+    }
+
+    // true solo si activo es true; si es false o null, lo toma como inactivo
+    private boolean estaActivo(Grupo grupo) {
+        return Boolean.TRUE.equals(grupo.getActivo());
+    }
+
+    // Quita espacios y pasa a mayúsculas: " ldsm703 " → "LDSM703"
+    private String normalizarClave(String clave) {
+        return clave.trim().toUpperCase();
+    }
+
+    private void validarClave(String clave) {
+        if (grupoRepository.existsByClave(clave)) {
+            throw new DuplicateResourceException("Ya existe un grupo con la clave " + clave);
+        }
+    }
+
+    private void copiarDatos(
+            Grupo grupo,
+            GrupoRequest request,
+            String clave,
+            String docenteId,
+            String periodo,
+            List<Horario> horarios
+    ) {
+        grupo.setClave(clave);
+        grupo.setMateriaId(request.materiaId().trim());
+        grupo.setDocenteId(docenteId);
+        grupo.setPeriodo(periodo);
+        grupo.setCupoMaximo(request.cupoMaximo());
+        grupo.setHorarios(horarios);
+    }
+
     private List<Horario> mapearHorarios(List<GrupoRequest.HorarioRequest> requests) {
-        return requests.stream() // Recorre cada elemento de la lista de horarios del DTO
-                .map(h -> Horario.builder() // Crea un objeto Horario por cada elemento
-                        .dia(h.dia()) // Copia el enum DiaSemana (LUNES..SABADO)
-                        .horaInicio(h.horaInicio()) // Copia la hora de inicio en formato HH:mm
-                        .horaFin(h.horaFin()) // Copia la hora de fin en formato HH:mm
-                        .aula(h.aula()) // Copia el aula asignada
+        return requests.stream()
+                .map(h -> Horario.builder()
+                        .dia(h.dia())
+                        .horaInicio(h.horaInicio().trim())
+                        .horaFin(h.horaFin().trim())
+                        .aula(h.aula().trim())
                         .build())
                 .toList();
     }
 
-    /*
-- Valida que cada bloque tenga horaInicio < horaFin, que no choquen bloques
-- dentro del mismo grupo y que el docente no tenga otro grupo activo empalmado.
-     */
+    // Valida que horaInicio < horaFin, sin empalmes internos ni cruces con otros grupos activos del docente
     private void validarHorarios(
             String grupoIdActual,
             String docenteId,
             String periodo,
             List<Horario> horarios
     ) {
-        // Recorre cada bloque de horario por índice para poder compararlo con los siguientes
         for (int i = 0; i < horarios.size(); i++) {
-            Horario actual = horarios.get(i); // Obtiene el bloque actual
-            LocalTime inicioA = LocalTime.parse(actual.getHoraInicio()); // Convierte horaInicio a LocalTime
-            LocalTime finA = LocalTime.parse(actual.getHoraFin()); // Convierte horaFin a LocalTime
+            Horario actual = horarios.get(i);
+            LocalTime inicioA = LocalTime.parse(actual.getHoraInicio());
+            LocalTime finA = LocalTime.parse(actual.getHoraFin());
 
-            // Comprueba que la hora de inicio sea estrictamente anterior a la hora de fin
             if (!inicioA.isBefore(finA)) {
-                throw new IllegalArgumentException("La hora de inicio debe ser menor que la hora de fin");
+                throw new BusinessRuleException("La hora de inicio debe ser menor que la hora de fin");
             }
 
-            // Compara el bloque actual contra los demás bloques dentro de este mismo grupo
+            // Revisa que no se empalmen dos bloques del mismo grupo en el mismo día
             for (int j = i + 1; j < horarios.size(); j++) {
-                Horario otro = horarios.get(j); // Obtiene otro bloque del mismo grupo
-                // Solo compara si ambos bloques caen en el mismo día de la semana
+                Horario otro = horarios.get(j);
                 if (actual.getDia() == otro.getDia()) {
-                    LocalTime inicioB = LocalTime.parse(otro.getHoraInicio()); // Hora inicio del otro bloque
-                    LocalTime finB = LocalTime.parse(otro.getHoraFin()); // Hora fin del otro bloque
-                    // Dos bloques de tiempo se chocan o enciman cuando el horario A empieza antes de que termine el horario B,
-                    // y al mismo tiempo el horario A termina después de que empieza el horario B
+                    LocalTime inicioB = LocalTime.parse(otro.getHoraInicio());
+                    LocalTime finB = LocalTime.parse(otro.getHoraFin());
                     if (inicioA.isBefore(finB) && finA.isAfter(inicioB)) {
-                        throw new IllegalStateException(
+                        throw new BusinessRuleException(
                                 "El grupo tiene horarios empalmados el día " + actual.getDia()
                         );
                     }
                 }
             }
 
-            // Consulta en MongoDB los grupos activos del mismo docente, periodo y día
-            List<Grupo> gruposExistentes = repository
+            // Revisa que el docente no tenga otro grupo activo en ese mismo periodo, día y horario
+            List<Grupo> gruposExistentes = grupoRepository
                     .findByDocenteIdAndPeriodoAndHorariosDiaAndActivoTrue(
                             docenteId,
                             periodo,
                             actual.getDia()
                     );
 
-            // Recorre cada grupo encontrado para verificar posibles cruces
             for (Grupo grupoExistente : gruposExistentes) {
-                // Si se está actualizando un grupo, omite compararlo consigo mismo
                 if (grupoIdActual != null && grupoIdActual.equals(grupoExistente.getId())) {
                     continue;
                 }
-                // Si este grupo guardado no tiene horarios registrados, salta al siguiente
                 if (grupoExistente.getHorarios() == null) {
                     continue;
                 }
 
-                // Revisa cada bloque horario del grupo ya registrado en MongoDB
                 for (Horario existente : grupoExistente.getHorarios()) {
-                    // Ignora los horarios de otros días, ya que un grupo puede darse en distintos días
                     if (existente.getDia() != actual.getDia()) {
                         continue;
                     }
-                    LocalTime inicioExistente = LocalTime.parse(existente.getHoraInicio()); // Hora inicio guardada
-                    LocalTime finExistente = LocalTime.parse(existente.getHoraFin()); // Hora fin guardada
+                    LocalTime inicioExistente = LocalTime.parse(existente.getHoraInicio());
+                    LocalTime finExistente = LocalTime.parse(existente.getHoraFin());
 
-                    // Detecta si el nuevo bloque se superpone con el bloque ya asignado al docente
                     if (inicioA.isBefore(finExistente) && finA.isAfter(inicioExistente)) {
-                        throw new IllegalStateException(
+                        throw new BusinessRuleException(
                                 "El docente ya tiene clase en el grupo " + grupoExistente.getClave()
                                         + " el " + existente.getDia()
                                         + " (" + existente.getHoraInicio() + "-" + existente.getHoraFin() + ")"

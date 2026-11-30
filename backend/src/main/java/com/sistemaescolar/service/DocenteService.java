@@ -1,101 +1,130 @@
 package com.sistemaescolar.service;
 
 import com.sistemaescolar.dto.DocenteRequest;
+import com.sistemaescolar.exception.BusinessRuleException;
+import com.sistemaescolar.exception.DuplicateResourceException;
+import com.sistemaescolar.exception.ResourceNotFoundException;
 import com.sistemaescolar.model.Docente;
 import com.sistemaescolar.repository.DocenteRepository;
-import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-/**/
+
+import java.util.List;
+
 /**
- * Servicio con la lógica de negocio para gestionar las operaciones CRUD de docentes.
+ * Lógica del CRUD de docentes.
  */
 @Service
+@RequiredArgsConstructor
 public class DocenteService {
 
-    private final DocenteRepository repository;
+    private final DocenteRepository docenteRepository;
 
-    public DocenteService(DocenteRepository repository) {
-        this.repository = repository;
+    // Activos por defecto; todos si se pide
+    public List<Docente> listar(boolean todos) {
+        return todos ? docenteRepository.findAll() : docenteRepository.findByActivoTrue();
     }
 
-    // Obtiene todos los docentes registrados en la colección
-    public List<Docente> obtenerTodos() {
-        return repository.findAll();
+    // 404 si no existe
+    public Docente obtener(String id) {
+        return docenteRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("No existe el docente con id " + id));
     }
 
-    // Obtiene únicamente los docentes activos
-    public List<Docente> obtenerActivos() {
-        return repository.findByActivoTrue();
-    }
-
-    // Busca un docente por su id; devuelve null si no existe
-    public Docente obtenerPorId(String id) {
-        return repository.findById(id).orElse(null);
-    }
-
-    /**
-     * Crea un nuevo docente validando que número de empleado y correo no estén duplicados.
-     */
+    // 409 si el número de empleado o el correo ya existen
     public Docente crear(DocenteRequest request) {
-        // Verifica duplicidad de número de empleado
-        if (repository.existsByNumeroEmpleado(request.numeroEmpleado())) {
-            throw new IllegalArgumentException("Ya existe un docente con ese número de empleado");
-        }
-        // Verifica duplicidad de correo electrónico
-        if (repository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException("Ya existe un docente con ese correo");
-        }
+        String numeroEmpleado = normalizarNumeroEmpleado(request.numeroEmpleado());
+        String email = normalizarEmail(request.email());
 
-        // Construye la entidad Docente (activo queda en true por @Builder.Default)
-        Docente docente = Docente.builder()
-                .numeroEmpleado(request.numeroEmpleado())
-                .nombre(request.nombre())
-                .apellidoPaterno(request.apellidoPaterno())
-                .apellidoMaterno(request.apellidoMaterno())
-                .email(request.email())
-                .telefono(request.telefono())
-                .especialidad(request.especialidad())
-                .build();
+        validarNumeroEmpleado(numeroEmpleado);
+        validarEmail(email);
 
-        return repository.save(docente);
+        Docente docente = new Docente();
+        copiarDatos(docente, request, numeroEmpleado, email);
+        docente.setActivo(true);
+        return docenteRepository.save(docente);
     }
 
-    /**
-     * Actualiza un docente existente validando que no choque con el número de empleado
-     * o correo de otro registro.
-     */
+    // 400 si está dado de baja; 409 si cambia a un número de empleado o correo que ya existe
     public Docente actualizar(String id, DocenteRequest request) {
-        // Busca el docente actual; si no existe devuelve null para que el controlador responda 404
-        Docente existente = repository.findById(id).orElse(null);
-        if (existente == null) {
-            return null;
+        Docente docente = obtener(id);
+        if (!estaActivo(docente)) {
+            throw new BusinessRuleException("No se puede editar un docente dado de baja");
         }
 
-        // Valida número de empleado solo si cambió respecto al guardado
-        if (!request.numeroEmpleado().equals(existente.getNumeroEmpleado())
-                && repository.existsByNumeroEmpleado(request.numeroEmpleado())) {
-            throw new IllegalArgumentException("Ya existe un docente con ese número de empleado");
-        }
-        // Valida correo solo si cambió respecto al guardado
-        if (!request.email().equals(existente.getEmail())
-                && repository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException("Ya existe un docente con ese correo");
+        String numeroEmpleado = normalizarNumeroEmpleado(request.numeroEmpleado());
+        if (!numeroEmpleado.equals(docente.getNumeroEmpleado())) {
+            validarNumeroEmpleado(numeroEmpleado);
         }
 
-        // Actualiza los campos con los valores del record DocenteRequest
-        existente.setNumeroEmpleado(request.numeroEmpleado());
-        existente.setNombre(request.nombre());
-        existente.setApellidoPaterno(request.apellidoPaterno());
-        existente.setApellidoMaterno(request.apellidoMaterno());
-        existente.setEmail(request.email());
-        existente.setTelefono(request.telefono());
-        existente.setEspecialidad(request.especialidad());
+        String email = normalizarEmail(request.email());
+        if (!email.equals(docente.getEmail())) {
+            validarEmail(email);
+        }
 
-        return repository.save(existente);
+        copiarDatos(docente, request, numeroEmpleado, email);
+        return docenteRepository.save(docente);
     }
 
-    // Elimina un docente por su id
-    public void eliminar(String id) {
-        repository.deleteById(id);
+    // Baja lógica; 400 si ya estaba dado de baja
+    public void darDeBaja(String id) {
+        Docente docente = obtener(id);
+        if (!estaActivo(docente)) {
+            throw new BusinessRuleException("El docente ya está dado de baja");
+        }
+        docente.setActivo(false);
+        docenteRepository.save(docente);
+    }
+
+    // Reactiva un docente; 400 si ya estaba activo
+    public Docente activar(String id) {
+        Docente docente = obtener(id);
+        if (estaActivo(docente)) {
+            throw new BusinessRuleException("El docente ya está activo");
+        }
+        docente.setActivo(true);
+        return docenteRepository.save(docente);
+    }
+
+    // true solo si activo es true; si es false o null, lo toma como inactivo
+    private boolean estaActivo(Docente docente) {
+        return Boolean.TRUE.equals(docente.getActivo());
+    }
+
+    // Quita espacios y pasa a mayúsculas: " doc01 " → "DOC01"
+    private String normalizarNumeroEmpleado(String numeroEmpleado) {
+        return numeroEmpleado.trim().toUpperCase();
+    }
+
+    // Quita espacios y pasa a minúsculas para evitar duplicados por mayúsculas
+    private String normalizarEmail(String email) {
+        return email.trim().toLowerCase();
+    }
+
+    // Limpia campos opcionales; devuelve null si vienen vacíos
+    private String limpiarOpcional(String valor) {
+        return (valor == null || valor.isBlank()) ? null : valor.trim();
+    }
+
+    private void validarNumeroEmpleado(String numeroEmpleado) {
+        if (docenteRepository.existsByNumeroEmpleado(numeroEmpleado)) {
+            throw new DuplicateResourceException("Ya existe un docente con el número de empleado " + numeroEmpleado);
+        }
+    }
+
+    private void validarEmail(String email) {
+        if (docenteRepository.existsByEmail(email)) {
+            throw new DuplicateResourceException("Ya existe un docente con el correo " + email);
+        }
+    }
+
+    private void copiarDatos(Docente docente, DocenteRequest request, String numeroEmpleado, String email) {
+        docente.setNumeroEmpleado(numeroEmpleado);
+        docente.setNombre(request.nombre().trim());
+        docente.setApellidoPaterno(request.apellidoPaterno().trim());
+        docente.setApellidoMaterno(limpiarOpcional(request.apellidoMaterno()));
+        docente.setEmail(email);
+        docente.setTelefono(limpiarOpcional(request.telefono()));
+        docente.setEspecialidad(request.especialidad().trim());
     }
 }
