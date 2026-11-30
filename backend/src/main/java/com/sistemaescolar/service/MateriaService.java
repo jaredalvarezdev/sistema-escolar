@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import static com.sistemaescolar.util.TextoUtil.limpiarOpcional;
 import static com.sistemaescolar.util.TextoUtil.normalizarClave;
 
 /**
@@ -95,5 +96,6 @@ public class MateriaService {
         materia.setCreditos(request.creditos());
         materia.setSemestre(request.semestre());
         materia.setHorasSemana(request.horasSemana());
+        materia.setIcono(limpiarOpcional(request.icono()));
     }
 }

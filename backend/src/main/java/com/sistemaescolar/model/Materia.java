@@ -29,6 +29,7 @@ public class Materia {
     private Integer creditos;    // 1 a 10
     private Integer semestre;    // 1 a 12
     private Integer horasSemana; // 1 a 20
+    private String icono;        // Nombre del ícono que se muestra en el frontend (opcional)
 
     @Builder.Default
     private Boolean activo = true; // Baja lógica
