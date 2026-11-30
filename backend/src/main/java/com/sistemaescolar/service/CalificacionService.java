@@ -20,7 +20,9 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
-
+/**
+ * Logica de CRUD de calificaciones
+ * */
 @Service
 @RequiredArgsConstructor
 public class CalificacionService {
