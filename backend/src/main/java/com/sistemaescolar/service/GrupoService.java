@@ -4,9 +4,13 @@ import com.sistemaescolar.dto.GrupoRequest;
 import com.sistemaescolar.exception.BusinessRuleException;
 import com.sistemaescolar.exception.DuplicateResourceException;
 import com.sistemaescolar.exception.ResourceNotFoundException;
+import com.sistemaescolar.model.Docente;
 import com.sistemaescolar.model.Grupo;
 import com.sistemaescolar.model.Horario;
+import com.sistemaescolar.model.Materia;
+import com.sistemaescolar.repository.DocenteRepository;
 import com.sistemaescolar.repository.GrupoRepository;
+import com.sistemaescolar.repository.MateriaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +25,8 @@ import java.util.List;
 public class GrupoService {
 
     private final GrupoRepository grupoRepository;
+    private final MateriaRepository materiaRepository;
+    private final DocenteRepository docenteRepository;
 
     // Activos por defecto; todos si se pide
     public List<Grupo> listar(boolean todos) {
@@ -33,12 +39,14 @@ public class GrupoService {
                 .orElseThrow(() -> new ResourceNotFoundException("No existe el grupo con id " + id));
     }
 
-    // 409 si la clave ya existe; 400 si hay horas inválidas o empalmes
+    // 409 si la clave ya existe; 404/400 si la materia o el docente no existen o están de baja; 400 si hay empalmes
     public Grupo crear(GrupoRequest request) {
         String clave = normalizarClave(request.clave());
         validarClave(clave);
 
         String docenteId = request.docenteId().trim();
+        validarReferencias(request.materiaId().trim(), docenteId);
+
         String periodo = request.periodo().trim();
         List<Horario> horarios = mapearHorarios(request.horarios());
 
@@ -63,6 +71,8 @@ public class GrupoService {
         }
 
         String docenteId = request.docenteId().trim();
+        validarReferencias(request.materiaId().trim(), docenteId);
+
         String periodo = request.periodo().trim();
         List<Horario> horarios = mapearHorarios(request.horarios());
 
@@ -98,6 +108,21 @@ public class GrupoService {
     // true solo si activo es true; si es false o null, lo toma como inactivo
     private boolean estaActivo(Grupo grupo) {
         return Boolean.TRUE.equals(grupo.getActivo());
+    }
+
+    // La materia y el docente deben existir (404) y estar activos (400)
+    private void validarReferencias(String materiaId, String docenteId) {
+        Materia materia = materiaRepository.findById(materiaId)
+                .orElseThrow(() -> new ResourceNotFoundException("No existe la materia con id " + materiaId));
+        if (!Boolean.TRUE.equals(materia.getActivo())) {
+            throw new BusinessRuleException("La materia " + materia.getClave() + " está dada de baja");
+        }
+
+        Docente docente = docenteRepository.findById(docenteId)
+                .orElseThrow(() -> new ResourceNotFoundException("No existe el docente con id " + docenteId));
+        if (!Boolean.TRUE.equals(docente.getActivo())) {
+            throw new BusinessRuleException("El docente " + docente.getNumeroEmpleado() + " está dado de baja");
+        }
     }
 
     // Quita espacios y pasa a mayúsculas: " ldsm703 " → "LDSM703"

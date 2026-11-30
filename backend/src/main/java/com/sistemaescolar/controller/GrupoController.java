@@ -23,10 +23,10 @@ public class GrupoController {
 
     private final GrupoService grupoService;
 
-    // GET /api/grupos  (con ?todos=true incluye los inactivos)
+    // GET /api/grupos  (con ?todas=true incluye los inactivos)
     @GetMapping
-    public List<Grupo> listar(@RequestParam(defaultValue = "false") boolean todos) {
-        return grupoService.listar(todos);
+    public List<Grupo> listar(@RequestParam(defaultValue = "false") boolean todas) {
+        return grupoService.listar(todas);
     }
 
     // GET /api/grupos/{id}

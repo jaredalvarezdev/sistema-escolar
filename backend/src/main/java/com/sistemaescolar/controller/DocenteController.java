@@ -23,10 +23,10 @@ public class DocenteController {
 
     private final DocenteService docenteService;
 
-    // GET /api/docentes  (con ?todos=true incluye los inactivos)
+    // GET /api/docentes  (con ?todas=true incluye los inactivos)
     @GetMapping
-    public List<Docente> listar(@RequestParam(defaultValue = "false") boolean todos) {
-        return docenteService.listar(todos);
+    public List<Docente> listar(@RequestParam(defaultValue = "false") boolean todas) {
+        return docenteService.listar(todas);
     }
 
     // GET /api/docentes/{id}
