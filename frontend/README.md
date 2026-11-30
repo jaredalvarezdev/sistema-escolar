@@ -1,16 +1,40 @@
-# React + Vite
+# Frontend · Sistema Escolar
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Interfaz web del sistema escolar hecha con React 19, Vite y Ant Design.
 
-Currently, two official plugins are available:
+## Requisitos
+- Node.js 20 o superior
+- Backend corriendo en `http://localhost:8080`
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Instalación y uso
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Se abre en `http://localhost:5173`.
 
-## React Compiler
+## Variables de entorno
+Opcional. Si el backend está en otra dirección, crea `.env` con base en `.env.example`:
+```
+VITE_API_URL=http://localhost:8080/api
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Scripts
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` | Genera la versión final en `dist/` |
+| `npm run preview` | Sirve la versión de `dist/` |
+| `npm run lint` | Revisa el código con Oxlint |
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Estructura
+```
+src/
+  api/          cliente de la API (axios, token, errores)
+  components/   piezas reutilizables (tabla, paneles, filtros, logo)
+  context/      sesión y tema claro/oscuro
+  hooks/        carga de datos y avisos
+  pages/        una pantalla por sección
+  utils/        constantes e íconos de carreras y materias
+```
