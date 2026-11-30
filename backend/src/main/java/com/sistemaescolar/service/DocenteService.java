@@ -11,6 +11,10 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import static com.sistemaescolar.util.TextoUtil.limpiarOpcional;
+import static com.sistemaescolar.util.TextoUtil.normalizarClave;
+import static com.sistemaescolar.util.TextoUtil.normalizarEmail;
+
 /**
  * Lógica del CRUD de docentes.
  */
@@ -19,6 +23,7 @@ import java.util.List;
 public class DocenteService {
 
     private final DocenteRepository docenteRepository;
+    private final UsuarioService usuarioService;
 
     // Activos por defecto; todos si se pide
     public List<Docente> listar(boolean todos) {
@@ -33,7 +38,7 @@ public class DocenteService {
 
     // 409 si el número de empleado o el correo ya existen
     public Docente crear(DocenteRequest request) {
-        String numeroEmpleado = normalizarNumeroEmpleado(request.numeroEmpleado());
+        String numeroEmpleado = normalizarClave(request.numeroEmpleado());
         String email = normalizarEmail(request.email());
 
         validarNumeroEmpleado(numeroEmpleado);
@@ -52,7 +57,7 @@ public class DocenteService {
             throw new BusinessRuleException("No se puede editar un docente dado de baja");
         }
 
-        String numeroEmpleado = normalizarNumeroEmpleado(request.numeroEmpleado());
+        String numeroEmpleado = normalizarClave(request.numeroEmpleado());
         if (!numeroEmpleado.equals(docente.getNumeroEmpleado())) {
             validarNumeroEmpleado(numeroEmpleado);
         }
@@ -63,6 +68,7 @@ public class DocenteService {
         }
 
         copiarDatos(docente, request, numeroEmpleado, email);
+        usuarioService.sincronizarEmailDocente(docente.getId(), email); // Si tiene cuenta, también cambia ahí
         return docenteRepository.save(docente);
     }
 
@@ -89,21 +95,6 @@ public class DocenteService {
     // true solo si activo es true; si es false o null, lo toma como inactivo
     private boolean estaActivo(Docente docente) {
         return Boolean.TRUE.equals(docente.getActivo());
-    }
-
-    // Quita espacios y pasa a mayúsculas: " doc01 " → "DOC01"
-    private String normalizarNumeroEmpleado(String numeroEmpleado) {
-        return numeroEmpleado.trim().toUpperCase();
-    }
-
-    // Quita espacios y pasa a minúsculas para evitar duplicados por mayúsculas
-    private String normalizarEmail(String email) {
-        return email.trim().toLowerCase();
-    }
-
-    // Limpia campos opcionales; devuelve null si vienen vacíos
-    private String limpiarOpcional(String valor) {
-        return (valor == null || valor.isBlank()) ? null : valor.trim();
     }
 
     private void validarNumeroEmpleado(String numeroEmpleado) {

@@ -19,4 +19,13 @@ public interface UsuarioRepository extends MongoRepository<Usuario, String> {
 
     // Revisa si ese alumno ya tiene cuenta
     boolean existsByAlumnoId(String alumnoId);
+
+    // Revisa si ese docente ya tiene cuenta
+    boolean existsByDocenteId(String docenteId);
+
+    // Busca la cuenta ligada a un alumno
+    Optional<Usuario> findByAlumnoId(String alumnoId);
+
+    // Busca la cuenta ligada a un docente
+    Optional<Usuario> findByDocenteId(String docenteId);
 }
