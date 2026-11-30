@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 import java.time.LocalTime;
 import java.util.List;
 
+import static com.sistemaescolar.util.TextoUtil.normalizarClave;
+
 /**
  * Lógica del CRUD de grupos y validación de horarios por docente.
  */
@@ -123,11 +125,6 @@ public class GrupoService {
         if (!Boolean.TRUE.equals(docente.getActivo())) {
             throw new BusinessRuleException("El docente " + docente.getNumeroEmpleado() + " está dado de baja");
         }
-    }
-
-    // Quita espacios y pasa a mayúsculas: " ldsm703 " → "LDSM703"
-    private String normalizarClave(String clave) {
-        return clave.trim().toUpperCase();
     }
 
     private void validarClave(String clave) {

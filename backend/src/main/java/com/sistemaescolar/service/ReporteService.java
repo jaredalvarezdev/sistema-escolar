@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static com.sistemaescolar.util.TextoUtil.esVacio;
+
 /**
  * Reportes de calificaciones: promedio por alumno, promedio por grupo y reprobados.
  * El promedio se calcula sobre los parciales registrados de un alumno en un grupo,
@@ -103,7 +105,7 @@ public class ReporteService {
     public List<ReprobadoResponse> reprobados(String grupoId) {
         List<Calificacion> calificaciones;
 
-        if (grupoId != null && !grupoId.isBlank()) {
+        if (!esVacio(grupoId)) {
             Grupo grupo = obtenerGrupo(grupoId.trim());
             calificaciones = calificacionRepository.findByGrupoId(grupo.getId());
         } else {
