@@ -23,6 +23,9 @@ import java.util.Objects;
 
 import static com.sistemaescolar.util.TextoUtil.esVacio;
 
+/**
+ * Lógica del CRUD de calificaciones.
+ */
 @Service
 @RequiredArgsConstructor
 public class CalificacionService {

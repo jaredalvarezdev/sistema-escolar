@@ -1,11 +1,6 @@
 package com.sistemaescolar.dto;
 
-import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.*;
 
 public record CalificacionRequest(
 
@@ -25,6 +20,7 @@ public record CalificacionRequest(
         @DecimalMax(value = "10.0", message = "La calificacion debe ser de 0 a 10")
         Double calificacion,
 
+        @Size(max = 255, message = "El comentario no puede pasar de 255 caracteres")
         String comentario
 ) {
 }

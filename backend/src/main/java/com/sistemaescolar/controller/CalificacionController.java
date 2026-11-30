@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,6 +29,7 @@ public class CalificacionController {
     // GET /api/calificaciones
     // GET /api/calificaciones?alumnoId=...&grupoId=...
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','PROFESOR') or (hasRole('ALUMNO') and #alumnoId != null and authentication.principal.alumnoId == #alumnoId)")
     public List<CalificacionResponse> listar(
             @RequestParam(required = false) String alumnoId,
             @RequestParam(required = false) String grupoId
@@ -37,12 +39,14 @@ public class CalificacionController {
 
     // GET /api/calificaciones/{id}
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','PROFESOR')")
     public CalificacionResponse obtener(@PathVariable String id) {
         return calificacionService.obtener(id);
     }
 
     // POST /api/calificaciones
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','PROFESOR')")
     public ResponseEntity<CalificacionResponse> crear(
             @Valid @RequestBody CalificacionRequest request
     ) {
@@ -52,6 +56,7 @@ public class CalificacionController {
 
     // PUT /api/calificaciones/{id}
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','PROFESOR')")
     public CalificacionResponse actualizar(
             @PathVariable String id,
             @Valid @RequestBody CalificacionRequest request
