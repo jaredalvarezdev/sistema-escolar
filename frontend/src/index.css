@@ -1,7 +1,12 @@
 body {
   margin: 0;
   background: var(--fondo);
-  font-family: "Plus Jakarta Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family:
+    "Plus Jakarta Sans",
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
   -webkit-font-smoothing: antialiased;
   transition: background 0.2s ease;
 }
@@ -9,7 +14,9 @@ body {
 /* Tarjetas con sombra suave y borde del tema */
 .ant-card {
   border-color: var(--borde) !important;
-  box-shadow: 0 1px 2px rgba(15, 26, 23, 0.04), 0 1px 3px rgba(15, 26, 23, 0.06);
+  box-shadow:
+    0 1px 2px rgba(15, 26, 23, 0.04),
+    0 1px 3px rgba(15, 26, 23, 0.06);
 }
 [data-tema="oscuro"] .ant-card {
   box-shadow: none;
@@ -26,7 +33,9 @@ body {
 /* Tarjetas que llevan a otra pantalla */
 .tarjeta-clic {
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 .tarjeta-clic:hover {
   transform: translateY(-2px);
@@ -108,7 +117,10 @@ body {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
 }
 .opcion-rol:hover {
   border-color: var(--texto-suave);
@@ -147,7 +159,12 @@ body {
   bottom: 0;
   width: 40%;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--dorado), var(--texto), var(--dorado));
+  background: linear-gradient(
+    90deg,
+    var(--dorado),
+    var(--texto),
+    var(--dorado)
+  );
   animation: barra-avanza 1.1s ease-in-out infinite;
 }
 @keyframes barra-avanza {
@@ -250,4 +267,42 @@ body {
 .celda-icono.activa {
   background: var(--texto);
   color: var(--superficie);
+}
+
+/* Selector del pase de lista: cuatro opciones del mismo ancho */
+.selector-asistencia {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  min-width: 420px;
+}
+.selector-asistencia button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.selector-asistencia button:hover:not(.activo) {
+  background: var(--superficie-suave);
+  color: var(--texto);
+}
+.selector-asistencia button.activo {
+  font-weight: 600;
+}
+.selector-asistencia button:focus-visible {
+  outline: 2px solid var(--primario);
+  outline-offset: 1px;
 }

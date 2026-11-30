@@ -1,12 +1,29 @@
 import { useState } from "react";
-import { Button, Card, Col, DatePicker, Empty, Input, Row, Segmented, Select, Table, Tag } from "antd";
+import {
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Empty,
+  Input,
+  Row,
+  Select,
+  Table,
+  Tag,
+} from "antd";
 import { CircleCheck, CircleX, Clock, FileCheck, Save } from "lucide-react";
 import dayjs from "dayjs";
 import useAvisos from "../hooks/useAvisos";
 import api, { mostrarError } from "../api/cliente";
 import useDatos from "../hooks/useDatos";
 import { useAuth } from "../context/AuthContext";
-import { ALUMNO, ESTADOS_ASISTENCIA, PROFESOR, nombreCompleto, porId } from "../utils/constantes";
+import {
+  ALUMNO,
+  ESTADOS_ASISTENCIA,
+  PROFESOR,
+  nombreCompleto,
+  porId,
+} from "../utils/constantes";
 import { Encabezado, Persona, TarjetaKpi } from "../components/Comunes";
 import { PALETA } from "../theme";
 import { ConMateria, opcionConMateria } from "../utils/materias";
@@ -26,7 +43,45 @@ const ICONOS = {
   JUSTIFICADA: <FileCheck size={16} />,
 };
 
-const opcionesEstado = Object.entries(ESTADOS_ASISTENCIA).map(([value, e]) => ({ value, label: e.texto }));
+const ICONOS_CHICOS = {
+  PRESENTE: <CircleCheck size={14} />,
+  FALTA: <CircleX size={14} />,
+  RETARDO: <Clock size={14} />,
+  JUSTIFICADA: <FileCheck size={14} />,
+};
+
+// Cuatro botones del mismo ancho; el elegido toma el color de su estado
+function SelectorAsistencia({ valor, onChange }) {
+  return (
+    <div className="selector-asistencia" role="radiogroup">
+      {Object.entries(ESTADOS_ASISTENCIA).map(([clave, e]) => {
+        const activo = valor === clave;
+        return (
+          <button
+            key={clave}
+            type="button"
+            role="radio"
+            aria-checked={activo}
+            className={activo ? "activo" : ""}
+            style={
+              activo
+                ? {
+                    color: PALETA[e.paleta],
+                    background: PALETA[e.paleta + "Suave"],
+                    borderColor: PALETA[e.paleta],
+                  }
+                : undefined
+            }
+            onClick={() => onChange(clave)}
+          >
+            {ICONOS_CHICOS[clave]}
+            <span>{e.texto}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 // Vista del alumno: su historial y un resumen
 function MisAsistencias() {
@@ -37,7 +92,8 @@ function MisAsistencias() {
   const grupoPorId = porId(grupos.datos);
   const materiaPorId = porId(materias.datos);
 
-  const contar = (estado) => asistencias.datos.filter((a) => a.estado === estado).length;
+  const contar = (estado) =>
+    asistencias.datos.filter((a) => a.estado === estado).length;
 
   const columnas = [
     {
@@ -48,24 +104,50 @@ function MisAsistencias() {
       sorter: (a, b) => a.fecha.localeCompare(b.fecha),
       defaultSortOrder: "descend",
     },
-    { title: "Materia", render: (_, a) => <ConMateria nombre={materiaPorId[grupoPorId[a.grupoId]?.materiaId]?.nombre} icono={materiaPorId[grupoPorId[a.grupoId]?.materiaId]?.icono} /> },
-    { title: "Grupo", width: 110, render: (_, a) => grupoPorId[a.grupoId]?.clave ?? "—" },
+    {
+      title: "Materia",
+      render: (_, a) => (
+        <ConMateria
+          nombre={materiaPorId[grupoPorId[a.grupoId]?.materiaId]?.nombre}
+          icono={materiaPorId[grupoPorId[a.grupoId]?.materiaId]?.icono}
+        />
+      ),
+    },
+    {
+      title: "Grupo",
+      width: 110,
+      render: (_, a) => grupoPorId[a.grupoId]?.clave ?? "—",
+    },
     {
       title: "Estado",
       dataIndex: "estado",
       width: 120,
-      render: (e) => <Tag variant="filled" color={ESTADOS_ASISTENCIA[e]?.color}>{ESTADOS_ASISTENCIA[e]?.texto ?? e}</Tag>,
+      render: (e) => (
+        <Tag variant="filled" color={ESTADOS_ASISTENCIA[e]?.color}>
+          {ESTADOS_ASISTENCIA[e]?.texto ?? e}
+        </Tag>
+      ),
     },
     { title: "Observación", dataIndex: "observacion", render: (o) => o || "—" },
   ];
 
   return (
     <>
-      <Encabezado titulo="Mis asistencias" descripcion="Tu registro de asistencia en clase" />
+      <Encabezado
+        titulo="Mis asistencias"
+        descripcion="Tu registro de asistencia en clase"
+      />
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         {Object.entries(ESTADOS_ASISTENCIA).map(([clave, e]) => (
           <Col xs={12} xl={6} key={clave}>
-            <TarjetaKpi titulo={e.texto} valor={contar(clave)} icono={ICONOS[clave]} color={PALETA[e.paleta]} fondo={PALETA[e.paleta + "Suave"]} cargando={asistencias.cargando} />
+            <TarjetaKpi
+              titulo={e.texto}
+              valor={contar(clave)}
+              icono={ICONOS[clave]}
+              color={PALETA[e.paleta]}
+              fondo={PALETA[e.paleta + "Suave"]}
+              cargando={asistencias.cargando}
+            />
           </Col>
         ))}
       </Row>
@@ -77,7 +159,11 @@ function MisAsistencias() {
           dataSource={asistencias.datos}
           loading={asistencias.cargando}
           pagination={{ pageSize: 15 }}
-          locale={{ emptyText: <Empty description="Todavía no hay asistencias registradas" /> }}
+          locale={{
+            emptyText: (
+              <Empty description="Todavía no hay asistencias registradas" />
+            ),
+          }}
           scroll={{ x: "max-content" }}
         />
       </Card>
@@ -97,16 +183,32 @@ function PaseDeLista() {
   const grupos = useDatos("/grupos");
   const materias = useDatos("/materias?todas=true");
   const alumnos = useDatos("/alumnos?todas=true");
-  const inscripciones = useDatos(grupoId ? `/inscripciones?grupoId=${grupoId}` : null);
-  const asistencias = useDatos(grupoId ? `/asistencias?grupoId=${grupoId}&fecha=${fecha.format("YYYY-MM-DD")}` : null);
+  const inscripciones = useDatos(
+    grupoId ? `/inscripciones?grupoId=${grupoId}` : null,
+  );
+  const asistencias = useDatos(
+    grupoId
+      ? `/asistencias?grupoId=${grupoId}&fecha=${fecha.format("YYYY-MM-DD")}`
+      : null,
+  );
   const materiaPorId = porId(materias.datos);
   const alumnoPorId = porId(alumnos.datos);
 
-  const misGrupos = usuario.rol === PROFESOR ? grupos.datos.filter((g) => g.docenteId === usuario.docenteId) : grupos.datos;
-  const opcionesGrupos = misGrupos.map((g) => ({ value: g.id, label: `${g.clave} · ${materiaPorId[g.materiaId]?.nombre ?? ""}`, materia: materiaPorId[g.materiaId]?.nombre, icono: materiaPorId[g.materiaId]?.icono }));
+  const misGrupos =
+    usuario.rol === PROFESOR
+      ? grupos.datos.filter((g) => g.docenteId === usuario.docenteId)
+      : grupos.datos;
+  const opcionesGrupos = misGrupos.map((g) => ({
+    value: g.id,
+    label: `${g.clave} · ${materiaPorId[g.materiaId]?.nombre ?? ""}`,
+    materia: materiaPorId[g.materiaId]?.nombre,
+    icono: materiaPorId[g.materiaId]?.icono,
+  }));
 
   // Una fila por alumno inscrito, con lo ya registrado ese día
-  const registradas = Object.fromEntries(asistencias.datos.map((a) => [a.alumnoId, a]));
+  const registradas = Object.fromEntries(
+    asistencias.datos.map((a) => [a.alumnoId, a]),
+  );
   const filas = inscripciones.datos
     .filter((i) => i.estado === "INSCRITO")
     .map((i) => {
@@ -131,13 +233,21 @@ function PaseDeLista() {
   };
 
   const cambiar = (alumnoId, campo, valor) =>
-    setCambios((c) => ({ ...c, [alumnoId]: { ...c[alumnoId], [campo]: valor } }));
+    setCambios((c) => ({
+      ...c,
+      [alumnoId]: { ...c[alumnoId], [campo]: valor },
+    }));
 
   // Marca como presentes a los que todavía no tienen estado
   const todosPresentes = () =>
     setCambios((c) => {
       const nuevo = { ...c };
-      filas.filter((f) => !f.estado).forEach((f) => (nuevo[f.alumnoId] = { ...nuevo[f.alumnoId], estado: "PRESENTE" }));
+      filas
+        .filter((f) => !f.estado)
+        .forEach(
+          (f) =>
+            (nuevo[f.alumnoId] = { ...nuevo[f.alumnoId], estado: "PRESENTE" }),
+        );
       return nuevo;
     });
 
@@ -160,7 +270,10 @@ function PaseDeLista() {
         if (f.registro) await api.put(`/asistencias/${f.registro.id}`, cuerpo);
         else await api.post("/asistencias", cuerpo);
       }
-      message.success("Pase de lista guardado", "Las asistencias del día quedaron registradas.");
+      message.success(
+        "Pase de lista guardado",
+        "Las asistencias del día quedaron registradas.",
+      );
       setCambios({});
       asistencias.recargar();
     } catch (e) {
@@ -174,16 +287,19 @@ function PaseDeLista() {
   const columnas = [
     {
       title: "Alumno",
-      render: (_, f) => <Persona nombre={nombreCompleto(alumnoPorId[f.alumnoId])} detalle={alumnoPorId[f.alumnoId]?.matricula} />,
+      render: (_, f) => (
+        <Persona
+          nombre={nombreCompleto(alumnoPorId[f.alumnoId])}
+          detalle={alumnoPorId[f.alumnoId]?.matricula}
+        />
+      ),
     },
     {
       title: "Asistencia",
-      width: 380,
+      width: 460,
       render: (_, f) => (
-        <Segmented
-          size="small"
-          options={opcionesEstado}
-          value={f.estado}
+        <SelectorAsistencia
+          valor={f.estado}
           onChange={(v) => cambiar(f.alumnoId, "estado", v)}
         />
       ),
@@ -192,7 +308,6 @@ function PaseDeLista() {
       title: "Observación",
       render: (_, f) => (
         <Input
-          size="small"
           maxLength={255}
           placeholder="Opcional"
           value={f.observacion}
@@ -206,17 +321,33 @@ function PaseDeLista() {
 
   return (
     <>
-      <Encabezado titulo="Asistencias" descripcion="Pase de lista por grupo y fecha">
+      <Encabezado
+        titulo="Asistencias"
+        descripcion="Pase de lista por grupo y fecha"
+      >
         <Button disabled={!grupoId} onClick={todosPresentes}>
           Marcar presentes
         </Button>
-        <Button type="primary" icon={<Save size={16} />} disabled={!hayCambios} loading={guardando} onClick={guardar}>
+        <Button
+          type="primary"
+          icon={<Save size={16} />}
+          disabled={!hayCambios}
+          loading={guardando}
+          onClick={guardar}
+        >
           Guardar pase de lista
         </Button>
       </Encabezado>
 
       <Card styles={{ body: { padding: 0 } }}>
-        <Row gutter={16} style={{ padding: "16px 20px", borderBottom: `1px solid ${PALETA.borde}`, margin: 0 }}>
+        <Row
+          gutter={16}
+          style={{
+            padding: "16px 20px",
+            borderBottom: `1px solid ${PALETA.borde}`,
+            margin: 0,
+          }}
+        >
           <Col xs={24} md={14}>
             <Select
               showSearch
@@ -250,11 +381,18 @@ function PaseDeLista() {
             dataSource={filas}
             loading={inscripciones.cargando || asistencias.cargando}
             pagination={false}
-            locale={{ emptyText: <Empty description="No hay alumnos inscritos en este grupo" /> }}
+            locale={{
+              emptyText: (
+                <Empty description="No hay alumnos inscritos en este grupo" />
+              ),
+            }}
             scroll={{ x: "max-content" }}
           />
         ) : (
-          <Empty style={{ padding: 48 }} description="Elige un grupo y la fecha para pasar lista" />
+          <Empty
+            style={{ padding: 48 }}
+            description="Elige un grupo y la fecha para pasar lista"
+          />
         )}
       </Card>
     </>
