@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 
 /**
  * Usuario con acceso al sistema.
+ * El nombre para mostrar se toma de la ficha del alumno o docente según el rol.
  */
 @Data
 @Builder
@@ -24,8 +25,6 @@ public class Usuario {
     private String id;
 
     // Datos de la cuenta
-    private String nombre;
-
     @Indexed(unique = true) // No se repiten correos
     private String email;
 

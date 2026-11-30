@@ -10,6 +10,7 @@ import com.sistemaescolar.model.Alumno;
 import com.sistemaescolar.model.Rol;
 import com.sistemaescolar.model.Usuario;
 import com.sistemaescolar.repository.AlumnoRepository;
+import com.sistemaescolar.repository.DocenteRepository;
 import com.sistemaescolar.repository.UsuarioRepository;
 import com.sistemaescolar.security.JwtService;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,8 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import static com.sistemaescolar.util.TextoUtil.normalizarClave;
 
 /**
  * Registro (activación de cuenta de alumno) e inicio de sesión.
@@ -27,12 +30,13 @@ public class AuthService {
 
     private final UsuarioRepository usuarioRepository;
     private final AlumnoRepository alumnoRepository;
+    private final DocenteRepository docenteRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
 
     // Crea la cuenta de un alumno que ya existe en la colección alumnos
     public AuthResponse registrar(RegisterRequest request) {
-        String matricula = request.matricula().trim().toUpperCase();
+        String matricula = normalizarClave(request.matricula());
         String email = request.email().trim();
 
         Alumno alumno = alumnoRepository.findByMatricula(matricula)
@@ -52,7 +56,6 @@ public class AuthService {
         }
 
         Usuario usuario = Usuario.builder()
-                .nombre(alumno.getNombre() + " " + alumno.getApellidoPaterno())
                 .email(alumno.getEmail()) // Se guarda igual que en alumnos
                 .password(passwordEncoder.encode(request.password())) // Se guarda cifrada
                 .rol(Rol.ALUMNO)
@@ -82,11 +85,24 @@ public class AuthService {
         return new AuthResponse(
                 jwtService.generarToken(usuario),
                 usuario.getId(),
-                usuario.getNombre(),
+                nombreParaMostrar(usuario),
                 usuario.getEmail(),
                 usuario.getRol(),
                 usuario.getAlumnoId(),
                 usuario.getDocenteId()
         );
+    }
+
+    // Nombre para mostrar según el rol: de la ficha o fijo para admin
+    private String nombreParaMostrar(Usuario usuario) {
+        return switch (usuario.getRol()) {
+            case ALUMNO -> alumnoRepository.findById(usuario.getAlumnoId())
+                    .map(a -> a.getNombre() + " " + a.getApellidoPaterno())
+                    .orElse("Alumno");
+            case PROFESOR -> docenteRepository.findById(usuario.getDocenteId())
+                    .map(d -> d.getNombre() + " " + d.getApellidoPaterno())
+                    .orElse("Profesor");
+            case ADMIN -> "Administrador";
+        };
     }
 }

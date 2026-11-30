@@ -11,6 +11,11 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import static com.sistemaescolar.util.TextoUtil.esVacio;
+import static com.sistemaescolar.util.TextoUtil.limpiarOpcional;
+import static com.sistemaescolar.util.TextoUtil.normalizarClave;
+import static com.sistemaescolar.util.TextoUtil.normalizarEmail;
+
 /**
  * Lógica del CRUD de alumnos.
  */
@@ -19,12 +24,13 @@ import java.util.List;
 public class AlumnoService {
 
     private final AlumnoRepository alumnoRepository;
+    private final UsuarioService usuarioService;
 
     // Activos por defecto; todas si se pide
     public List<Alumno> listar(boolean todas, String buscar) {
         List<Alumno> alumnos;
 
-        if (buscar == null || buscar.isBlank()) {
+        if (esVacio(buscar)) {
             alumnos = todas ? alumnoRepository.findAll() : alumnoRepository.findByActivoTrue();
         } else {
             String texto = buscar.trim();
@@ -50,7 +56,7 @@ public class AlumnoService {
 
     // 409 si la matrícula o el correo ya existen
     public Alumno crear(AlumnoRequest request) {
-        String matricula = normalizarMatricula(request.matricula());
+        String matricula = normalizarClave(request.matricula());
         String email = normalizarEmail(request.email());
         validarDuplicados(matricula, email);
 
@@ -67,13 +73,14 @@ public class AlumnoService {
             throw new BusinessRuleException("No se puede editar un alumno dado de baja");
         }
 
-        String matricula = normalizarMatricula(request.matricula());
+        String matricula = normalizarClave(request.matricula());
         String email = normalizarEmail(request.email());
         if (!matricula.equals(alumno.getMatricula()) || !email.equals(alumno.getEmail())) {
             validarDuplicadosExceptoActual(alumno, matricula, email);
         }
 
         copiarDatos(alumno, request, matricula, email);
+        usuarioService.sincronizarEmailAlumno(alumno.getId(), email); // Si tiene cuenta, también cambia ahí
         return alumnoRepository.save(alumno);
     }
 
@@ -128,23 +135,11 @@ public class AlumnoService {
         alumno.setMatricula(matricula);
         alumno.setNombre(request.nombre().trim());
         alumno.setApellidoPaterno(request.apellidoPaterno().trim());
-        alumno.setApellidoMaterno(normalizarTextoOpcional(request.apellidoMaterno()));
+        alumno.setApellidoMaterno(limpiarOpcional(request.apellidoMaterno()));
         alumno.setEmail(email);
-        alumno.setTelefono(normalizarTextoOpcional(request.telefono()));
+        alumno.setTelefono(limpiarOpcional(request.telefono()));
         alumno.setFechaNacimiento(request.fechaNacimiento());
         alumno.setCarrera(request.carrera().trim());
         alumno.setSemestre(request.semestre());
-    }
-
-    private String normalizarMatricula(String matricula) {
-        return matricula.trim().toUpperCase();
-    }
-
-    private String normalizarEmail(String email) {
-        return email.trim().toLowerCase();
-    }
-
-    private String normalizarTextoOpcional(String texto) {
-        return texto == null || texto.isBlank() ? null : texto.trim();
     }
 }

@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import static com.sistemaescolar.util.TextoUtil.normalizarClave;
+
 /**
  * Lógica del CRUD de materias.
  */
@@ -78,11 +80,6 @@ public class MateriaService {
     // true solo si activo es true; si es false o null, la toma como inactiva
     private boolean estaActiva(Materia materia) {
         return Boolean.TRUE.equals(materia.getActivo());
-    }
-
-    // Quita espacios y pasa a mayúsculas: " mat101 " → "MAT101"
-    private String normalizarClave(String clave) {
-        return clave.trim().toUpperCase();
     }
 
     private void validarClave(String clave) {
