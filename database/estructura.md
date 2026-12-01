@@ -120,4 +120,4 @@ node seed.js --dry-run   # muestra los conteos sin conectarse
 node seed.js --reset     # vacía las 8 colecciones y carga los datos
 ```
 
-El orden de inserción es: alumnos, docentes, materias, usuarios, grupos, inscripciones, asistencias y calificaciones.cl
+El orden de inserción es: alumnos, docentes, materias, usuarios, grupos, inscripciones, asistencias y calificaciones.
