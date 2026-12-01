@@ -174,7 +174,7 @@ export default function Inscripciones() {
         ancho={520}
         nota="Solo aparecen alumnos activos que no están en el grupo."
       >
-        <Form form={form} layout="vertical" onFinish={inscribir} requiredMark={false}>
+        <Form form={form} layout="vertical" onFinish={inscribir} requiredMark={false} preserve={false}>
           <SeccionForm icono={<GraduationCap />} titulo="Alumno" descripcion="Busca por matrícula o nombre">
             <Form.Item name="alumnoId" label="Alumno" rules={[{ required: true, message: "Elige el alumno" }]}>
               <Select showSearch optionFilterProp="label" options={opcionesAlumnos} placeholder="Ej. A2026001 o Juan Pérez" notFoundContent="Sin alumnos disponibles" />
