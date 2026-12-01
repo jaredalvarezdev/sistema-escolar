@@ -9,6 +9,7 @@ import com.sistemaescolar.model.Asistencia;
 import com.sistemaescolar.model.EstadoInscripcion;
 import com.sistemaescolar.repository.AsistenciaRepository;
 import com.sistemaescolar.repository.InscripcionRepository;
+import com.sistemaescolar.security.PermisoGrupo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ public class AsistenciaService {
 
     private final AsistenciaRepository asistenciaRepository;
     private final InscripcionRepository inscripcionRepository;
+    private final PermisoGrupo permisoGrupo;
 
     // Filtros: grupo + fecha (pase de lista), grupo, alumno, alumno + grupo o todas
     public List<AsistenciaResponse> listar(String alumnoId, String grupoId, LocalDate fecha) {
@@ -63,11 +65,12 @@ public class AsistenciaService {
         return aResponse(obtenerEntidad(id));
     }
 
-    // 400 si el alumno no está inscrito; 409 si ya hay asistencia ese día
+    // 403 si el profesor no tiene asignado el grupo; 400 si el alumno no está inscrito; 409 si ya hay asistencia ese día
     public AsistenciaResponse crear(AsistenciaRequest request) {
         String alumnoId = request.alumnoId().trim();
         String grupoId = request.grupoId().trim();
 
+        permisoGrupo.validarDocenteDelGrupo(grupoId);
         validarInscrito(alumnoId, grupoId);
         validarDuplicado(grupoId, alumnoId, request.fecha());
 
@@ -82,6 +85,12 @@ public class AsistenciaService {
 
         String alumnoId = request.alumnoId().trim();
         String grupoId = request.grupoId().trim();
+
+        // El profesor debe tener asignado el grupo actual del registro y el nuevo
+        permisoGrupo.validarDocenteDelGrupo(asistencia.getGrupoId());
+        if (!Objects.equals(asistencia.getGrupoId(), grupoId)) {
+            permisoGrupo.validarDocenteDelGrupo(grupoId);
+        }
 
         boolean cambioAlumnoOGrupo = !Objects.equals(asistencia.getAlumnoId(), alumnoId)
                 || !Objects.equals(asistencia.getGrupoId(), grupoId);
