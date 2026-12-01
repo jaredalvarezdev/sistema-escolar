@@ -227,7 +227,7 @@ function CapturaCalificaciones() {
         ancho={560}
         nota="El alumno debe estar inscrito en el grupo."
       >
-        <Form form={form} layout="vertical" onFinish={guardar} requiredMark="optional" initialValues={valoresIniciales}>
+        <Form form={form} layout="vertical" onFinish={guardar} requiredMark="optional" initialValues={valoresIniciales} preserve={false}>
           <SeccionForm icono={<GraduationCap />} titulo="Alumno y parcial">
             <Form.Item name="alumnoId" label="Alumno" rules={[{ required: true, message: "Elige el alumno" }]}>
               <Select showSearch optionFilterProp="label" options={opcionesAlumnos} disabled={!!editando?.alumnoId} placeholder="Selecciona" />
@@ -261,4 +261,3 @@ export default function Calificaciones() {
   const { usuario } = useAuth();
   return usuario.rol === ALUMNO ? <MisCalificaciones /> : <CapturaCalificaciones />;
 }
-

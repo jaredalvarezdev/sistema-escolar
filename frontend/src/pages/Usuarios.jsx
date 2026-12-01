@@ -346,6 +346,7 @@ export default function Usuarios() {
           onFinish={guardar}
           requiredMark={false}
           initialValues={modal?.tipo === "editar" ? { email: modal.registro.email } : undefined}
+          preserve={false}
         >
           {modal?.tipo === "nuevo" && (
             <>

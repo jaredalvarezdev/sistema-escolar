@@ -281,6 +281,7 @@ export default function TablaCrud({
           onFinish={guardar}
           requiredMark="optional"
           initialValues={editando?.id ? aFormulario(editando) : valoresNuevo}
+          preserve={false}
         >
           {campos(form)}
         </Form>
